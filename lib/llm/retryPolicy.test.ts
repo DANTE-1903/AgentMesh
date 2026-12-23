@@ -5,7 +5,7 @@ import {
   LlmProviderError,
   parseRetryAfterMs,
   withLlmRetry,
-} from "./retryPolicy.ts";
+} from "./retryPolicy";
 
 test("classifies provider statuses", () => {
   assert.equal(classifyStatus(429), "rate_limit");
