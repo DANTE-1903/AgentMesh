@@ -363,6 +363,13 @@ export function TaskDetailClient({
               </div>
             </div>
 
+            {task.archivedAt && (
+              <p className="mb-6 text-sm text-foreground-muted">
+                History archived on {new Date(task.archivedAt).toLocaleString()} —
+                verbose event payloads pruned, audit receipt retained.
+              </p>
+            )}
+
             {task.finalSummary && (
               <p className="mb-6 text-sm leading-relaxed text-foreground-muted max-w-2xl">
                 {task.finalSummary}
