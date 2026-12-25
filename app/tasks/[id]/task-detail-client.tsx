@@ -19,8 +19,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { CoordinationTimeline } from "@/components/coordination-timeline";
 import { ExecutionPanel } from "@/components/execution-panel";
+import { ReportExportButton } from "@/components/report-export-button";
 import { TopologyWidget } from "@/components/topology-widget";
 import { cn, relativeTime } from "@/lib/utils";
+import { mergeEvents } from "@/lib/events/inspector";
 import { AGENT_MESH } from "@/lib/constants";
 import type {
   CoordinationEvent,
@@ -91,10 +93,12 @@ export function TaskDetailClient({
   task: initialTask,
   events: initialEvents,
   execution: initialExecution,
+  onRevision,
 }: {
   task: Task;
   events: CoordinationEvent[];
   execution: ExecutionResult | null;
+  onRevision: (revision: number | undefined) => void;
 }) {
   const [live, setLive] = useState({ task: initialTask, events: initialEvents, execution: initialExecution });
   const [topology, setTopology] = useState<TopologySnapshot | null>(null);
@@ -106,6 +110,8 @@ export function TaskDetailClient({
   const progressMessage = getProgressMessage(task, events);
   const isRunning = progressMessage !== null;
 
+  useEffect(() => onRevision(task.revision), [onRevision, task.revision]);
+
   /* SSE subscription for real-time coordination events */
   useEffect(() => {
     if (!isRunning) return;
@@ -116,9 +122,12 @@ export function TaskDetailClient({
       try {
         const event: CoordinationEvent = JSON.parse(e.data);
         setLive((previous) => {
-          if (previous.events.some((entry) => entry.id === event.id)) return previous;
+          const nextEvents = mergeEvents(previous.events, [event]);
+          if (nextEvents === previous.events) return previous;
 
           const next = { ...previous.task, updatedAt: event.timestamp };
+          // The backend adds one revision per event.
+          if (next.revision !== undefined) next.revision += 1;
           let nextExecution = previous.execution;
           if (event.type === "discovery.completed" && next.status === "submitted")
             next.status = "discovering";
@@ -167,7 +176,7 @@ export function TaskDetailClient({
           ) {
             next.participants = [...next.participants, event.fromAgent];
           }
-          return { task: next, events: [...previous.events, event], execution: nextExecution };
+          return { task: next, events: nextEvents, execution: nextExecution };
         });
       } catch {
         /* ignore malformed messages */
@@ -215,6 +224,12 @@ export function TaskDetailClient({
         <Separator orientation="vertical" className="h-4" />
         <span className="font-mono text-xs text-foreground-dim">{task.id}</span>
         <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+        <span className="flex flex-wrap items-center gap-2">
+          <ReportExportButton task={task} events={events} execution={execution} />
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/reports/view">Open report viewer</Link>
+          </Button>
+        </span>
         <span className="ml-auto font-mono text-xs text-foreground-dim">
           {relativeTime(task.createdAt)}
         </span>
